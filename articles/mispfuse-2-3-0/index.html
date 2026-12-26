@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MISPFuse 2.3.0: Search MISP from Splunk | Majid Ershadi</title>
+<meta name="description" content="Look up MISP events and indicators in Splunk, enrich a DNS alert and distinguish a genuine miss from an incomplete search. Includes setup and upgrade steps." />
+<link rel="canonical" href="https://majidershadi.github.io/articles/mispfuse-2-3-0/" />
+<link rel="stylesheet" href="/assets/site.css" />
+<meta property="og:type" content="article" /><meta property="og:title" content="MISPFuse 2.3.0: Search MISP from Splunk" />
+<meta property="og:description" content="Look up MISP events and indicators in Splunk, enrich a DNS alert and distinguish a genuine miss from an incomplete search. Includes setup and upgrade steps." />
+<meta property="og:url" content="https://majidershadi.github.io/articles/mispfuse-2-3-0/" />
+<meta property="og:image" content="https://majidershadi.github.io/assets/mispfuse-v230-cover.png" />
+<meta property="og:image:alt" content="MISPFuse v2.3.0: Search MISP inside Splunk." />
+<meta name="twitter:card" content="summary_large_image" />
+<meta property="article:modified_time" content="2026-12-25" />
+<meta property="article:published_time" content="2026-12-25" />
+<meta property="article:author" content="Majid Ershadi" />
+<link rel="alternate" type="application/rss+xml" title="Majid Ershadi Articles" href="/articles/feed.xml" />
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "MISPFuse 2.3.0: Search MISP from Splunk", "description": "Look up MISP events and indicators in Splunk, enrich a DNS alert and distinguish a genuine miss from an incomplete search. Includes setup and upgrade steps.", "author": {"@type": "Person", "name": "Majid Ershadi", "url": "https://majidershadi.github.io/"}, "datePublished": "2026-12-25", "dateModified": "2026-12-25", "image": "https://majidershadi.github.io/assets/mispfuse-v230-cover.png", "mainEntityOfPage": "https://majidershadi.github.io/articles/mispfuse-2-3-0/", "inLanguage": "en"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://majidershadi.github.io/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://majidershadi.github.io/articles/"}, {"@type": "ListItem", "position": 3, "name": "MISPFuse 2.3.0: Search MISP from Splunk", "item": "https://majidershadi.github.io/articles/mispfuse-2-3-0/"}]}</script>
+</head><body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-shell"><nav class="site-nav" aria-label="Primary"><a class="site-brand" href="/">Majid Ershadi<span class="dot">.</span></a><ul class="site-tabs"><li><a href="/">Profile</a></li><li><a href="/articles/" aria-current="page">Articles</a></li></ul></nav></header>
+<main id="main" class="page-main"><div class="article-layout"><article class="article">
+<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true"> / </span><a href="/articles/">Articles</a><span aria-hidden="true"> / </span><span aria-current="page">MISPFuse 2.3.0: Search MISP from Splunk</span></nav>
+<header class="article-header"><p class="kicker">Release notes · Threat intelligence · Splunk</p>
+<h1 class="article-title">MISPFuse 2.3.0: Search MISP from Splunk</h1>
+<p class="article-deck">Two domains went into a Splunk search. One matched, one didn’t, and the third row told me whether I could trust the difference.</p>
+<div class="meta"><time datetime="2026-12-25">December 25, 2026</time><span>By Majid Ershadi</span></div></header>
+<div class="article-body">
+<figure style="margin:0 0 2rem"><img src="/assets/mispfuse-v230-cover.png" alt="MISPFuse v2.3.0: Search MISP inside Splunk. A magnifier isolates a single signal." width="1734" height="907" style="display:block;width:100%;height:auto;border-radius:10px" /></figure>
+<p>When I built <a href="/articles/mispfuse-2-2-4/">MISPFuse 2.2.4</a>, I was solving the last part of an investigation: how to take selected Splunk results and send them to MISP. In practice I needed to ask a question much earlier. Had someone already reported the domain in front of me?</p>
+<p><strong>MISPFuse 2.3.0 is out.</strong> You can query a MISP instance from Splunk, inspect the event behind a match and add context to an existing search. The alert action and push templates are still there when you have something to share.</p>
+<p><a href="https://splunkbase.splunk.com/app/9278">Get MISPFuse on Splunkbase</a> · <a href="https://github.com/majidershadi/mispfuse/releases/tag/v2.3.0">GitHub release and checksum</a> · <a href="#setup">Set up live reads</a></p>
+<h2 id="enrich">Why two domains returned three rows</h2>
+<p>I ran the following search against an isolated MISP instance. I knew one of these test domains was in a published event and marked for detection. I left the other one out. Replace <code>soc_read</code> with your own account. The same names won’t necessarily match in your MISP.</p>
+<pre><code>| makeresults
+| eval domain=split("outbound-230-0919.example.test,signin-alert.example.test", ",")
+| mvexpand domain
+| mispfuseenrich account=soc_read field=domain ioc_type=domain published=true to_ids=true
+| spath input=mispfuse_source path=domain output=Domain
+| rename mispfuse_lookup_status AS Verdict mispfuse_match_count AS Matches mispfuse_status AS Completion
+| table Domain Verdict Matches Completion</code></pre>
+<figure style="margin:2rem 0"><a href="/assets/mispfuse-v230-enrich.jpg"><img src="/assets/mispfuse-v230-enrich.jpg" alt="Splunk shows one domain with a match, one with no match and a third row marked complete." width="1265" height="632" style="display:block;width:100%;height:auto;border-radius:10px" /></a><figcaption>Live lab search with synthetic domains. The third row is the search status, not another indicator. Open the image for the full query.</figcaption></figure>
+<p>The first row points me toward a MISP event. The second says <code>no_match</code> for this account and these filters. It says nothing about whether the domain is safe. The third says <code>complete</code>. If that row is missing, partial or reports an error, I check <code>mispfuse_reason</code> before relying on the result.</p>
+<p>For a real DNS alert, replace the first three lines with your own search and set <code>field</code> to the domain field. You can recover the original observation from <code>mispfuse_source</code> and the per-value results from <code>mispfuse_lookups</code>. The same command supports IP addresses, hostnames and common file hashes.</p>
+<h2 id="investigate">Which event did it come from?</h2>
+<p>Open <strong>Investigate intelligence</strong>, select the account and enter the indicator. For a detection review I start with published attributes and IDS only. For context I widen those filters: a domain mentioned in an event may not be intended for detection. The dashboard starts with seven days since publication. Use <code>*</code> in that field to include older or unpublished material.</p>
+<pre><code>| mispfuseget account=soc_read resource=attributes
+    ioc_type=domain published=true to_ids=true last=7d</code></pre>
+<figure style="margin:2rem 0"><a href="/assets/mispfuse-v230-investigate.jpg"><img src="/assets/mispfuse-v230-investigate.jpg" alt="Investigate intelligence showing five published test domains, event references, tags, IDS flags and a completed search." width="1265" height="854" loading="lazy" style="display:block;width:100%;height:auto;border-radius:10px" /></a><figcaption>Five test domains across three pages. Select a row to inspect the source context.</figcaption></figure>
+<p>One detail caught me during testing. MISP’s warning lists can filter out every item on a page even though later pages still contain matches. MISPFuse now checks for that case before deciding it reached the end. IDS-only attribute searches apply the warning lists enabled in MISP.</p>
+<h2 id="setup">Start with a read-only account</h2>
+<p>Install version 2.3.0 from <a href="https://splunkbase.splunk.com/app/9278">Splunkbase</a> or download <code>mispfuse-2.3.0.tar.gz</code> from the <a href="https://github.com/majidershadi/mispfuse/releases/tag/v2.3.0">release assets</a>, not GitHub’s source archive. In Splunk, use <strong>Apps → Manage Apps → Install app from file</strong> and restart. In MISPFuse Configuration, create a dedicated MISP account with a read-only key and TLS verification enabled.</p>
+<p>The account is only half the setup. Grant the analyst role the <code>mispfuse_read</code> capability and allow that role on the connection. For an account named <code>soc_read</code>, put this in <code>local/mispfuse_access.conf</code> under the app:</p>
+<pre><code>[soc_read]
+read_roles = soc_analyst</code></pre>
+<p>Replace both names with yours. Apply the configuration and run the test under the analyst’s account. Do not grant global password-list permission. The default policy grants no access. Keep a separate account for writes.</p>
+<h2 id="upgrade">Upgrading from 2.2.4</h2>
+<p>Back up settings, metadata, saved searches and any KV Store data. Keep backup copies outside <code>etc/apps</code>. In my lab a second copy registered its own account handler. I also learned that putting configuration files back does not restore lost KV rows. Keep collection definitions in place and verify your data backup before you switch versions.</p>
+<p>Install over the existing app with the upgrade option. After restart, check the version, confirm the accounts are still present and run a read-only search. Review any saved alerts with an explicit <code>to_ids</code> value: true or false now overrides <em>every</em> mapped attribute. Omit it to keep each field’s template setting. The release also fixes a scheduled alert import and warning logger.</p>
+<h2 id="share">When a match changes what you send</h2>
+<p>If the indicator already exists, I may want to record a sighting instead of creating a duplicate event. The <strong>Contribute intelligence</strong> preview lets an authorized user review a proposed event, append an indicator, record a sighting or publish separately. If delivery is uncertain, check MISP before retrying.</p>
+<p>The <strong>Intelligence Library</strong> preview shows the last complete manual snapshot and its expiry. An incomplete refresh leaves the previous snapshot in place. These previews require dedicated KV Store collections and role permissions. Live search and enrichment do not require a snapshot.</p>
+<figure style="margin:2rem 0"><a href="/assets/mispfuse-v230-library.jpg"><img src="/assets/mispfuse-v230-library.jpg" alt="Intelligence Library with refresh and expiry times alongside the source event for each test indicator." width="1265" height="666" loading="lazy" style="display:block;width:100%;height:auto;border-radius:10px" /></a><figcaption>The snapshot has a refresh time and an expiry. Check both before using it as current intelligence.</figcaption></figure>
+<figure style="margin:2rem 0"><a href="/assets/mispfuse-v230-contribute.jpg"><img src="/assets/mispfuse-v230-contribute.jpg" alt="Contribute intelligence in preview mode with options to create, append, record a sighting or publish." width="1265" height="459" loading="lazy" style="display:block;width:100%;height:auto;border-radius:10px" /></a><figcaption>Four different decisions. Preview the intended operation before submitting it.</figcaption></figure>
+<h2 id="testing">What I verified</h2>
+<p>I tested the app on standalone Splunk Enterprise 10.4.1 on Linux with Docker MISP 2.5.50. The 133 tests passed on Python 3.7, 3.9 and 3.13. Online AppInspect reported 130 successes, 10 warnings and no errors, failures or future failures. See the <a href="https://github.com/majidershadi/mispfuse/blob/v2.3.0/RELEASE_AUDIT.md">validation notes</a> for limitations. That result does not establish Splunk Cloud or clustered deployment support.</p>
+<p>Using MISP42? Compare searches on the same account, date range and IDS flags before switching. The <a href="https://github.com/majidershadi/mispfuse/blob/v2.3.0/docs/INVESTIGATION_230.md">migration guide</a> covers the read-only inventory tool and workflows that still need manual review. There is no automatic conversion or scheduled incremental sync.</p>
+<h2 id="links">Links and further reading</h2>
+<p>What would you want to see alongside a match before opening a case? <a href="https://www.linkedin.com/in/majid-k-74a322b7">Tell me on LinkedIn</a> or <a href="https://github.com/majidershadi/mispfuse/issues">open an issue on GitHub</a>.</p>
+<p>For the original development story, read <a href="https://medium.com/@majjid.khayatershadii/fetching-misp-intelligence-inside-a-splunk-investigation-3f6f0b7ee91a">the earlier Medium preview</a>. For code and issues, visit the <a href="https://github.com/majidershadi/mispfuse">MISPFuse repository</a>.</p>
+<ul><li><a href="https://medium.com/@majjid.khayatershadii/i-built-two-splunk-apps-the-hardest-part-was-compatibility-b95bc4ccf6ab">The earlier Medium compatibility story</a></li><li><a href="/articles/building-secure-splunk-apps/">Building secure Splunk apps</a></li><li><a href="https://community.splunk.com/t5/Share-a-Tip/From-the-Splunk-SDK-to-UCC-Security-and-Compatibility-Lessons/m-p/762900#M186">Related Splunk Community discussion</a></li></ul>
+</div></article>
+<aside class="toc" aria-label="Table of contents"><h2>Contents</h2><ol>
+<li><a href="#enrich">Read the third row</a></li>
+<li><a href="#investigate">Find the source event</a></li>
+<li><a href="#setup">Set up live reads</a></li>
+<li><a href="#upgrade">Upgrade from 2.2.4</a></li>
+<li><a href="#share">Decide what to share</a></li>
+<li><a href="#testing">Validation and limits</a></li>
+<li><a href="#links">Further reading</a></li>
+</ol></aside></div></main>
+<footer class="site-footer"><div class="site-shell">Majid Ershadi · Security architecture and application security</div></footer>
+</body></html>
